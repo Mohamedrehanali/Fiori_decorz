@@ -1,13 +1,13 @@
 'use strict';
 
-const API_URL = '/.netlify/functions/admin-api';
+const API_URL = '/api/admin-api';
 const SESSION_KEY = 'fiori_admin_session_pw';
 const DEMO_PASSWORD = 'demo1234';
 const DEMO_DATA_KEY = 'fiori_demo_data';
 const DEMO_SESSION_KEY = 'fiori_demo_active';
 const PREVIEW_DATA_KEY = 'fiori_preview_data';
 
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_FILE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_IMAGE_EXT = /\.(jpg|jpeg|png|webp|gif|svg)$/i;
 const ALLOWED_VIDEO_EXT = /\.(mp4|webm)$/i;
 
@@ -112,9 +112,17 @@ async function callAdminApi(payload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const result = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let result = {};
+  try {
+    result = text ? JSON.parse(text) : {};
+  } catch {
+    result = {};
+  }
   if (!res.ok) {
-    const err = new Error(result.error || `Request failed (${res.status})`);
+    const err = new Error(
+      result.error || (res.status === 413 ? 'Upload is too large for one save. Upload fewer or smaller files at once.' : `Request failed (${res.status})`)
+    );
     err.status = res.status;
     throw err;
   }
@@ -538,7 +546,7 @@ function renderVideosEditor() {
       const file = e.target.files?.[0];
       if (!file) return;
       if (!ALLOWED_VIDEO_EXT.test(file.name) || file.size > MAX_FILE_BYTES) {
-        showStatus('Please choose an MP4 or WebM video under 4 MB.', 'error');
+        showStatus('Please choose an MP4 or WebM video under 3 MB.', 'error');
         return;
       }
       const { base64, previewUrl } = await fileToBase64(file);
@@ -557,7 +565,7 @@ function renderVideosEditor() {
       const file = e.target.files?.[0];
       if (!file) return;
       if (!ALLOWED_IMAGE_EXT.test(file.name) || file.size > MAX_FILE_BYTES) {
-        showStatus('Please choose a JPG, PNG, or WebP thumbnail under 4 MB.', 'error');
+        showStatus('Please choose a JPG, PNG, or WebP thumbnail under 3 MB.', 'error');
         return;
       }
       const { base64, previewUrl } = await fileToBase64(file);
@@ -668,7 +676,7 @@ async function handleMultiplePhotosSelected(files) {
   let added = 0;
   for (const file of files) {
     if (!ALLOWED_IMAGE_EXT.test(file.name) || file.size > MAX_FILE_BYTES) {
-      showStatus(`Skipped "${file.name}" — only images under 4 MB are allowed.`, 'error');
+      showStatus(`Skipped "${file.name}" — only images under 3 MB are allowed.`, 'error');
       continue;
     }
     const { base64, previewUrl } = await fileToBase64(file);
