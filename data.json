@@ -1,0 +1,92 @@
+{
+  "colours": {
+    "lavenderPrimary": "#8b6fc9",
+    "lavenderSoft": "#ece4fa",
+    "lavenderDeep": "#4a3575",
+    "white": "#ffffff",
+    "textDark": "#2f224b"
+  },
+  "site": {
+    "brandName": "Fiori Decorz",
+    "tagline": "Bespoke Floral Design, Weddings & Events",
+    "heroSubtitle": "Crafting dreamy lavender-kissed celebrations, timeless floral installations, and unforgettable moments.",
+    "ctaText": "Get in touch",
+    "aboutTitle": "About Us",
+    "aboutText": "At Fiori Decorz, we believe every celebration deserves artistry that feels effortless and deeply personal. From intimate floral arrangements to grand wedding stages and bespoke event styling, our team blends fresh botanicals, refined textures, and thoughtful design to bring your vision to life.",
+    "bookingTitle": "How Booking Works",
+    "bookingSteps": [
+      {
+        "step": "01",
+        "title": "Share Your Vision",
+        "description": "Reach out via phone, WhatsApp, or Instagram with your event date, venue, and floral inspiration."
+      },
+      {
+        "step": "02",
+        "title": "Custom Design & Quote",
+        "description": "We curate a tailored moodboard, floral palette, and transparent proposal crafted around your style."
+      },
+      {
+        "step": "03",
+        "title": "Reserve & Celebrate",
+        "description": "Confirm your date with a booking deposit and let our team handle every floral detail on your big day."
+      }
+    ]
+  },
+  "services": [
+    {
+      "id": "weddings",
+      "title": "Weddings",
+      "description": "Stage, mandap, entrance and table flowers",
+      "tag": "Signature"
+    },
+    {
+      "id": "events",
+      "title": "Events",
+      "description": "Decor for birthdays, engagements and functions",
+      "tag": "Bespoke"
+    },
+    {
+      "id": "floral-design",
+      "title": "Floral design",
+      "description": "Bouquets, garlands and custom arrangements",
+      "tag": "Artistry"
+    }
+  ],
+  "contacts": {
+    "phone": "+91 63040 77020",
+    "whatsapp": "+91 63040 77020",
+    "instagram": "@fiori__decorz",
+    "instagramUrl": "https://www.instagram.com/fiori__decorz/"
+  },
+  "projects": [
+    {
+      "src": "assets/projects/floral-arch.svg",
+      "alt": "Lavender and white floral wedding arch installation",
+      "caption": "Lavender & White Garden Arch"
+    },
+    {
+      "src": "assets/projects/wedding-table.svg",
+      "alt": "Bespoke wedding reception tablescape with floral runner",
+      "caption": "Reception Floral Tablescape"
+    },
+    {
+      "src": "assets/projects/event-backdrop.svg",
+      "alt": "Elegant event floral backdrop and candle styling",
+      "caption": "Evening Event Floral Backdrop"
+    }
+  ],
+  "videos": [
+    {
+      "title": "Wedding Stage Floral Transformation",
+      "src": "",
+      "poster": "",
+      "note": "Bespoke stage styling and fresh floral installation from start to reveal."
+    },
+    {
+      "title": "Behind the Scenes: Event Styling",
+      "src": "",
+      "poster": "",
+      "note": "A closer look at our lavender and white celebration styling details."
+    }
+  ]
+}

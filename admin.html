@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>Fiori Decorz — CMS Admin</title>
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <header class="navbar glass-surface">
+    <div class="nav-inner container">
+      <a href="index.html" class="nav-brand">
+        <img src="assets/logo.jpg" alt="Fiori Decorz" class="nav-logo" />
+        <span class="nav-brand-name">Fiori Decorz CMS</span>
+      </a>
+      <div class="admin-nav-actions">
+        <span class="demo-badge" id="demo-badge" hidden>DEMO MODE</span>
+        <span class="dirty-badge" id="dirty-badge" hidden>Unsaved Changes</span>
+        <button type="button" class="btn btn-glass btn-sm" id="preview-top-btn" hidden>Preview Changes</button>
+        <a href="index.html" class="btn btn-glass btn-sm" id="view-site-link">View Site</a>
+        <button type="button" class="btn btn-glass btn-sm" id="reset-demo-btn" hidden>Reset Demo</button>
+        <button type="button" class="btn btn-glass btn-sm" id="logout-btn" hidden>Log Out</button>
+        <button type="button" class="btn btn-primary btn-sm" id="save-top-btn" hidden>Save Changes</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+    <div id="status-banner" class="status-banner glass-card" hidden role="status" aria-live="polite"></div>
+
+    <!-- Single Password Login View -->
+    <section id="login-view" class="glass-card admin-login-card">
+      <span class="section-kicker">Admin Access</span>
+      <h1 class="admin-heading">Sign In</h1>
+      <p class="admin-help">Enter your admin password to manage your website content, colours, contacts, photos, and videos.</p>
+      <p class="admin-help" id="demo-login-hint" hidden>
+        Local preview detected: sign in with <code>demo1234</code> to test edits in <strong>DEMO MODE</strong> without changing live files.
+      </p>
+
+      <form id="login-form" class="login-form">
+        <label class="field">
+          <span>Admin Password</span>
+          <input
+            type="password"
+            id="admin-password"
+            placeholder="Enter password"
+            autocomplete="current-password"
+            required
+          />
+        </label>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit-btn">Sign In</button>
+      </form>
+    </section>
+
+    <!-- CMS Editor View (Visible after server-verified login) -->
+    <div id="editor-view" hidden>
+      <!-- Dashboard Overview -->
+      <section class="glass-card admin-section" id="cms-dashboard">
+        <div class="admin-section-head">
+          <div>
+            <span class="section-kicker">Overview</span>
+            <h1 class="admin-heading">CMS Dashboard</h1>
+          </div>
+          <div class="bulk-actions">
+            <button type="button" class="btn btn-glass btn-sm" id="reload-data-btn">Reload Latest</button>
+            <button type="button" class="btn btn-glass btn-sm" id="preview-dash-btn">Preview Site</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Projects</span>
+            <strong class="stat-value" id="stat-projects">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Project Photos</span>
+            <strong class="stat-value" id="stat-photos">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Videos</span>
+            <strong class="stat-value" id="stat-videos">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Services</span>
+            <strong class="stat-value" id="stat-services">0</strong>
+          </div>
+        </div>
+
+        <p class="dashboard-updated" id="stat-updated">
+          Last published: Not recorded yet
+        </p>
+      </section>
+
+      <!-- Project Photos (Bulk Add, Drag-and-Drop Reorder, Individual & Bulk Delete) -->
+      <section class="glass-card admin-section">
+        <div class="admin-section-head">
+          <div>
+            <span class="section-kicker">My Projects Carousel</span>
+            <h2 class="admin-heading">Project Photos</h2>
+          </div>
+          <div class="bulk-actions">
+            <label class="btn btn-primary btn-sm upload-btn">
+              Add Multiple Photos
+              <input type="file" id="photo-upload-input" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" hidden />
+            </label>
+            <button type="button" class="btn btn-glass btn-sm" id="select-all-photos">Select All</button>
+            <button type="button" class="btn btn-glass btn-sm" id="clear-photo-selection">Clear</button>
+            <button type="button" class="btn btn-danger btn-sm" id="remove-selected-photos">Remove Selected</button>
+          </div>
+        </div>
+        <p class="admin-help">
+          Upload multiple images (max 4 MB each), drag cards or use arrows to reorder, edit captions, or select multiple photos to delete.
+        </p>
+        <div id="admin-photos-grid" class="photos-grid"></div>
+      </section>
+
+      <!-- Videos (MP4 Upload, YouTube URL, Custom Thumbnail, Preview, Reorder, Delete) -->
+      <section class="glass-card admin-section">
+        <div class="admin-section-head">
+          <div>
+            <span class="section-kicker">In Motion</span>
+            <h2 class="admin-heading">Videos</h2>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="add-video-btn">+ Add Video</button>
+        </div>
+        <p class="admin-help">
+          Upload MP4/WebM videos (max 4 MB each) or paste a YouTube URL, add a custom thumbnail, preview, reorder, or delete.
+        </p>
+        <div id="admin-videos-list" class="stack-list"></div>
+      </section>
+
+      <!-- Site Text & About Us -->
+      <section class="glass-card admin-section">
+        <span class="section-kicker">Copy</span>
+        <h2 class="admin-heading">Homepage &amp; About Us</h2>
+        <div class="form-grid">
+          <label class="field">
+            <span>Brand Name</span>
+            <input type="text" id="site-brandName" />
+          </label>
+          <label class="field">
+            <span>Home Tagline</span>
+            <input type="text" id="site-tagline" />
+          </label>
+          <label class="field">
+            <span>Get in Touch Button Label</span>
+            <input type="text" id="site-ctaText" />
+          </label>
+          <label class="field">
+            <span>About Section Title</span>
+            <input type="text" id="site-aboutTitle" />
+          </label>
+        </div>
+        <label class="field field-full">
+          <span>Home Subtitle</span>
+          <textarea id="site-heroSubtitle" rows="2"></textarea>
+        </label>
+        <label class="field field-full">
+          <span>About Us Text</span>
+          <textarea id="site-aboutText" rows="4"></textarea>
+        </label>
+      </section>
+
+      <!-- Services (Add, Edit, Delete) -->
+      <section class="glass-card admin-section">
+        <div class="admin-section-head">
+          <div>
+            <span class="section-kicker">Offerings</span>
+            <h2 class="admin-heading">Services</h2>
+          </div>
+          <button type="button" class="btn btn-glass btn-sm" id="add-service-btn">+ Add Service</button>
+        </div>
+        <div id="admin-services-list" class="stack-list"></div>
+      </section>
+
+      <!-- Booking Steps (Add, Edit, Delete) -->
+      <section class="glass-card admin-section">
+        <div class="admin-section-head">
+          <div>
+            <span class="section-kicker">Process</span>
+            <h2 class="admin-heading">How Booking Works</h2>
+          </div>
+          <button type="button" class="btn btn-glass btn-sm" id="add-step-btn">+ Add Step</button>
+        </div>
+        <label class="field field-full">
+          <span>Section Title</span>
+          <input type="text" id="site-bookingTitle" />
+        </label>
+        <div id="admin-booking-list" class="stack-list"></div>
+      </section>
+
+      <!-- Contacts -->
+      <section class="glass-card admin-section">
+        <span class="section-kicker">Reach Out</span>
+        <h2 class="admin-heading">Contacts</h2>
+        <div class="form-grid">
+          <label class="field">
+            <span>Phone Number</span>
+            <input type="text" id="contact-phone" />
+          </label>
+          <label class="field">
+            <span>WhatsApp Number</span>
+            <input type="text" id="contact-whatsapp" />
+          </label>
+          <label class="field">
+            <span>Instagram Handle</span>
+            <input type="text" id="contact-instagram" />
+          </label>
+          <label class="field">
+            <span>Instagram URL</span>
+            <input type="url" id="contact-instagramUrl" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Colours -->
+      <section class="glass-card admin-section">
+        <div class="admin-section-head">
+          <div>
+            <span class="section-kicker">Theme</span>
+            <h2 class="admin-heading">Website Colours</h2>
+          </div>
+          <button type="button" class="btn btn-glass btn-sm" id="reset-colours-btn">Reset Defaults</button>
+        </div>
+
+        <div class="colours-grid">
+          <label class="colour-field">
+            <span>Primary Lavender</span>
+            <div class="colour-inputs">
+              <input type="color" id="col-lavenderPrimary" />
+              <input type="text" id="hex-lavenderPrimary" maxlength="7" />
+            </div>
+          </label>
+          <label class="colour-field">
+            <span>Soft Lavender</span>
+            <div class="colour-inputs">
+              <input type="color" id="col-lavenderSoft" />
+              <input type="text" id="hex-lavenderSoft" maxlength="7" />
+            </div>
+          </label>
+          <label class="colour-field">
+            <span>Deep Lavender</span>
+            <div class="colour-inputs">
+              <input type="color" id="col-lavenderDeep" />
+              <input type="text" id="hex-lavenderDeep" maxlength="7" />
+            </div>
+          </label>
+          <label class="colour-field">
+            <span>White</span>
+            <div class="colour-inputs">
+              <input type="color" id="col-white" />
+              <input type="text" id="hex-white" maxlength="7" />
+            </div>
+          </label>
+          <label class="colour-field">
+            <span>Body Text</span>
+            <div class="colour-inputs">
+              <input type="color" id="col-textDark" />
+              <input type="text" id="hex-textDark" maxlength="7" />
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <div class="admin-save-bar glass-card">
+        <p class="admin-help" style="margin: 0;">Preview your updates or publish them directly to the live website.</p>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-glass btn-lg" id="preview-bottom-btn">Preview Changes</button>
+          <button type="button" class="btn btn-primary btn-lg" id="save-bottom-btn">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="admin.js"></script>
+</body>
+</html>

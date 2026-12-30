@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>Fiori Decorz — Floral Design, Weddings &amp; Events</title>
+  <meta name="description" content="Fiori Decorz crafts bespoke floral design, weddings, and event styling in lavender and white elegance." />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Lavender & White Liquid Glass Backdrop -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <!-- Sticky Navbar -->
+  <header class="navbar glass-surface" id="navbar">
+    <div class="nav-inner container">
+      <a href="#home" class="nav-brand" data-nav-link="home" aria-label="Fiori Decorz Home">
+        <img src="assets/logo.jpg" alt="Fiori Decorz logo" class="nav-logo" />
+        <span class="nav-brand-name" id="nav-brand-name">Fiori Decorz</span>
+      </a>
+
+      <button
+        type="button"
+        class="menu-toggle glass-pill"
+        id="menu-toggle"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+      >
+        <span class="menu-icon" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#home" data-nav-link="home">Home</a>
+        <a href="#projects" data-nav-link="projects">Projects</a>
+        <a href="#videos" data-nav-link="videos">Videos</a>
+        <a href="#services" data-nav-link="services">Services</a>
+        <a href="#booking" data-nav-link="booking">Booking</a>
+        <a href="#about" data-nav-link="about">About</a>
+        <button type="button" class="btn btn-primary btn-sm" id="nav-contact-btn">Contact</button>
+      </nav>
+    </div>
+
+    <!-- Mobile Menu Drawer -->
+    <nav class="mobile-menu glass-card" id="mobile-menu" aria-label="Mobile navigation" hidden>
+      <a href="#home" data-nav-link="home">Home</a>
+      <a href="#projects" data-nav-link="projects">My Projects</a>
+      <a href="#videos" data-nav-link="videos">Videos</a>
+      <a href="#services" data-nav-link="services">Services</a>
+      <a href="#booking" data-nav-link="booking">How Booking Works</a>
+      <a href="#about" data-nav-link="about">About Us</a>
+      <button type="button" class="btn btn-primary btn-block" id="mobile-contact-btn">Contact Us</button>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <!-- Home Section -->
+    <section id="home" class="section hero-section">
+      <div class="container">
+        <div class="hero-card glass-card">
+          <svg class="hero-flourish hero-flourish--tl" viewBox="0 0 120 120" aria-hidden="true">
+            <path d="M12 108 C18 68, 42 36, 98 18" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <path d="M36 74 C26 56, 32 38, 48 34 C52 50, 46 66, 36 74 Z" fill="currentColor" opacity="0.22" />
+            <path d="M58 46 C58 30, 74 20, 88 26 C80 40, 68 48, 58 46 Z" fill="currentColor" opacity="0.22" />
+          </svg>
+          <svg class="hero-flourish hero-flourish--br" viewBox="0 0 120 120" aria-hidden="true">
+            <path d="M108 12 C102 52, 78 84, 22 102" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <path d="M84 46 C94 64, 88 82, 72 86 C68 70, 74 54, 84 46 Z" fill="currentColor" opacity="0.22" />
+            <path d="M62 74 C62 90, 46 100, 32 94 C40 80, 52 72, 62 74 Z" fill="currentColor" opacity="0.22" />
+          </svg>
+          <div class="hero-logo-wrap">
+            <img src="assets/logo.jpg" alt="Fiori Decorz — Floral Design, Weddings & Events" class="hero-logo" />
+          </div>
+          <p class="eyebrow" id="hero-tagline">Bespoke Floral Design, Weddings &amp; Events</p>
+          <h1 class="hero-title" id="hero-brand-title">Fiori Decorz</h1>
+          <div class="hero-divider" aria-hidden="true">
+            <span></span>
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path d="M12 3 C14 7, 14 10, 12 12 C10 10, 10 7, 12 3 Z M12 12 C16 10, 19 10, 21 12 C19 14, 16 14, 12 12 Z M12 12 C8 10, 5 10, 3 12 C5 14, 8 14, 12 12 Z M12 12 C14 14, 14 17, 12 21 C10 17, 10 14, 12 12 Z" fill="currentColor" />
+            </svg>
+            <span></span>
+          </div>
+          <p class="hero-subtitle" id="hero-subtitle">
+            Crafting dreamy lavender-kissed celebrations, timeless floral installations, and unforgettable moments.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="hero-cta-btn">Get in touch</button>
+            <a href="#projects" class="btn btn-glass btn-lg" data-nav-link="projects">View Projects</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Projects: Rotating 3D Card Ring -->
+    <section id="projects" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Portfolio</span>
+          <h2 class="section-title">My Projects</h2>
+          <p class="section-desc">Tap any card to view the full, uncropped photo and details.</p>
+        </div>
+
+        <!--
+          From Uiverse.io by ilkhoeri -
+          https://uiverse.io/ilkhoeri/swift-panda-38
+          MIT License, Copyright (c) ilkhoeri (ilkhoeri)
+        -->
+        <div class="projects-ring-stage glass-card" id="projects-ring-stage" aria-label="My Projects 3D Gallery">
+          <div class="projects-ring-orbit" id="projects-ring-orbit" style="--quantity: 3">
+            <!-- Project cards injected by app.js -->
+          </div>
+          <div class="projects-ring-nav">
+            <button type="button" class="glass-circle-btn" id="projects-prev" aria-label="Previous project">&#10094;</button>
+            <div class="projects-ring-dots" id="projects-dots" role="tablist" aria-label="Project indicators"></div>
+            <button type="button" class="glass-circle-btn" id="projects-next" aria-label="Next project">&#10095;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Uncropped Project Photo Lightbox -->
+      <div
+        class="project-lightbox"
+        id="project-lightbox"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-lightbox-title"
+        hidden
+      >
+        <div class="project-lightbox-backdrop" id="project-lightbox-backdrop"></div>
+        <div class="project-lightbox-panel glass-card" role="document">
+          <button
+            type="button"
+            class="close-x-btn glass-circle-btn"
+            id="project-lightbox-close"
+            aria-label="Close project photo"
+          >
+            &times;
+          </button>
+          <div class="project-lightbox-media">
+            <button type="button" class="glass-circle-btn lightbox-nav-btn lightbox-nav-btn--prev" id="lightbox-prev" aria-label="Previous photo">&#10094;</button>
+            <img id="project-lightbox-img" src="" alt="" />
+            <button type="button" class="glass-circle-btn lightbox-nav-btn lightbox-nav-btn--next" id="lightbox-next" aria-label="Next photo">&#10095;</button>
+          </div>
+          <div class="project-lightbox-info">
+            <h3 class="project-lightbox-title" id="project-lightbox-title"></h3>
+            <p class="project-lightbox-desc" id="project-lightbox-desc"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Videos Section -->
+    <section id="videos" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">In Motion</span>
+          <h2 class="section-title">Videos</h2>
+          <p class="section-desc">Step inside our setups, floral transformations, and celebration reels.</p>
+        </div>
+
+        <div class="videos-carousel" id="videos-carousel" aria-label="Videos Gallery">
+          <div class="videos-viewport" id="videos-viewport">
+            <div class="videos-track" id="videos-grid">
+              <!-- Video cards injected by app.js -->
+            </div>
+          </div>
+
+          <div class="videos-nav" id="videos-nav">
+            <button type="button" class="glass-circle-btn" id="videos-prev" aria-label="Previous video">&#10094;</button>
+            <div class="videos-dots" id="videos-dots" role="tablist" aria-label="Video indicators"></div>
+            <button type="button" class="glass-circle-btn" id="videos-next" aria-label="Next video">&#10095;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Responsive Video Modal -->
+      <div
+        class="video-modal"
+        id="video-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="video-modal-title"
+        hidden
+      >
+        <div class="video-modal-backdrop" id="video-modal-backdrop"></div>
+        <div class="video-modal-panel glass-card" role="document">
+          <button
+            type="button"
+            class="close-x-btn glass-circle-btn"
+            id="video-modal-close"
+            aria-label="Close video player"
+          >
+            &times;
+          </button>
+          <div class="video-modal-stage" id="video-modal-stage"></div>
+          <div class="video-modal-info">
+            <h3 class="video-modal-title" id="video-modal-title"></h3>
+            <p class="video-modal-desc" id="video-modal-desc"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services Section -->
+    <section id="services" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">What We Do</span>
+          <h2 class="section-title">Our Services</h2>
+          <p class="section-desc">Thoughtfully designed experiences tailored to your celebration.</p>
+        </div>
+        <!--
+          From Uiverse.io by kamehame-ha -
+          https://uiverse.io/kamehame-ha/chilly-snake-91
+          MIT License, Copyright (c) kamehame-ha (kameHame HA)
+        -->
+        <div class="service-showcase" id="service-showcase">
+          <!-- Service tiles injected by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- How Booking Works (3 Steps) -->
+    <section id="booking" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Simple Process</span>
+          <h2 class="section-title" id="booking-title">How Booking Works</h2>
+          <p class="section-desc">Three effortless steps from first hello to your event day.</p>
+        </div>
+        <div class="booking-grid" id="booking-grid">
+          <!-- 3 step cards injected by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- About Us Section -->
+    <section id="about" class="section">
+      <div class="container">
+        <div class="about-card glass-card">
+          <span class="section-kicker">Our Story</span>
+          <h2 class="section-title" id="about-title">About Us</h2>
+          <p class="about-text" id="about-text">
+            At Fiori Decorz, we believe every celebration deserves artistry that feels effortless and deeply personal. From intimate floral arrangements to grand wedding stages and bespoke event styling, our team blends fresh botanicals, refined textures, and thoughtful design to bring your vision to life.
+          </p>
+          <div class="about-actions">
+            <button type="button" class="btn btn-primary" id="about-cta-btn">Get in touch</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner glass-surface">
+      <p>&copy; <span id="footer-year"></span> <span id="footer-brand">Fiori Decorz</span>. Floral Design, Weddings &amp; Events.</p>
+      <div class="footer-links">
+        <button type="button" class="link-btn" id="footer-contact-btn">Contact</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Contact Separate View (Modal / Fullscreen Sheet with Close X Button) -->
+  <div
+    class="contact-view"
+    id="contact-view"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="contact-view-title"
+    hidden
+  >
+    <div class="contact-backdrop" id="contact-backdrop"></div>
+    <div class="contact-panel glass-card" role="document">
+      <button
+        type="button"
+        class="close-x-btn glass-circle-btn"
+        id="contact-close-btn"
+        aria-label="Close contact view"
+      >
+        &times;
+      </button>
+
+      <div class="contact-header">
+        <img src="assets/logo.jpg" alt="Fiori Decorz" class="contact-logo" />
+        <span class="section-kicker">Let's Connect</span>
+        <h2 class="section-title" id="contact-view-title">Contact Fiori Decorz</h2>
+        <p class="section-desc">Reach out directly to check availability, discuss your theme, or book a consultation.</p>
+      </div>
+
+      <div class="contact-methods">
+        <a class="contact-item glass-surface" id="contact-phone-link" href="tel:+916304077020">
+          <span class="contact-badge" aria-hidden="true">&#9742;</span>
+          <div class="contact-info">
+            <span class="contact-label">Phone</span>
+            <strong class="contact-value" id="contact-phone-text">+91 63040 77020</strong>
+          </div>
+          <span class="contact-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+
+        <a
+          class="contact-item glass-surface"
+          id="contact-whatsapp-link"
+          href="https://wa.me/916304077020"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="contact-badge" aria-hidden="true">&#128172;</span>
+          <div class="contact-info">
+            <span class="contact-label">WhatsApp</span>
+            <strong class="contact-value" id="contact-whatsapp-text">+91 63040 77020</strong>
+          </div>
+          <span class="contact-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+
+        <a
+          class="contact-item glass-surface"
+          id="contact-instagram-link"
+          href="https://www.instagram.com/fiori__decorz/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="contact-badge" aria-hidden="true">&#10022;</span>
+          <div class="contact-info">
+            <span class="contact-label">Instagram</span>
+            <strong class="contact-value" id="contact-instagram-text">@fiori__decorz</strong>
+          </div>
+          <span class="contact-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

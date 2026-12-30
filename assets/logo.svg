@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" role="img" aria-label="Fiori Decorz logo">
+  <defs>
+    <linearGradient id="lavGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a98ee0"/>
+      <stop offset="100%" stop-color="#6d4fb3"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8, 8)">
+    <circle cx="24" cy="24" r="22" fill="#f5f0ff" stroke="url(#lavGrad)" stroke-width="2"/>
+    <path d="M24 10 C28 16, 28 22, 24 26 C20 22, 20 16, 24 10 Z" fill="url(#lavGrad)"/>
+    <path d="M24 26 C30 22, 36 22, 38 26 C34 30, 28 30, 24 26 Z" fill="#b79ced"/>
+    <path d="M24 26 C18 22, 12 22, 10 26 C14 30, 20 30, 24 26 Z" fill="#b79ced"/>
+    <path d="M24 26 C28 30, 29 36, 24 40 C19 36, 20 30, 24 26 Z" fill="#8b6fc9"/>
+    <circle cx="24" cy="25" r="3" fill="#ffffff"/>
+  </g>
+  <text x="64" y="33" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="600" fill="#4a3575" letter-spacing="0.5">Fiori Decorz</text>
+  <text x="65" y="49" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" fill="#7c62b5" letter-spacing="2.4">FLORAL &amp; EVENT DESIGN</text>
+</svg>
