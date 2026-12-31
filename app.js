@@ -217,6 +217,23 @@ function renderSite(data) {
   renderProjectsRing(projects);
 }
 
+function attachMediaFallback(el, src) {
+  if (!el || !src || src.startsWith('data:') || src.startsWith('http')) return;
+  if (!src.startsWith('assets/projects/') && !src.startsWith('assets/videos/')) return;
+  let retried = false;
+  el.addEventListener('error', () => {
+    if (retried) return;
+    retried = true;
+    const fallbackUrl = `/api/admin-api?action=public-media&path=${encodeURIComponent(src)}`;
+    if (el.tagName === 'SOURCE' && el.parentElement) {
+      el.src = fallbackUrl;
+      el.parentElement.load();
+    } else {
+      el.src = fallbackUrl;
+    }
+  });
+}
+
 function getYouTubeId(url) {
   if (!url) return '';
   const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/);
@@ -304,6 +321,7 @@ function openVideoModal(vid) {
     if (vid.poster) videoEl.poster = vid.poster;
     const source = document.createElement('source');
     source.src = vid.src;
+    attachMediaFallback(source, vid.src);
     videoEl.appendChild(source);
     stage.appendChild(videoEl);
   }
@@ -362,6 +380,7 @@ function renderVideos(videos) {
         img.className = 'video-thumb-img';
         img.src = thumbSrc;
         img.alt = vid.title || 'Video thumbnail';
+        attachMediaFallback(img, thumbSrc);
         thumbBtn.appendChild(img);
       } else if (!ytId) {
         const previewVid = document.createElement('video');
@@ -370,6 +389,7 @@ function renderVideos(videos) {
         previewVid.muted = true;
         previewVid.playsInline = true;
         previewVid.src = vid.src.startsWith('data:') ? vid.src : `${vid.src}#t=0.5`;
+        attachMediaFallback(previewVid, vid.src);
         thumbBtn.appendChild(previewVid);
       }
 
@@ -455,6 +475,7 @@ function renderProjectsRing(projects) {
     img.src = proj.src;
     img.alt = proj.alt || proj.caption || `Fiori Decorz project ${idx + 1}`;
     img.loading = idx === 0 ? 'eager' : 'lazy';
+    attachMediaFallback(img, proj.src);
 
     card.appendChild(img);
 
@@ -562,6 +583,7 @@ function showLightboxSlide(idx) {
 
   img.src = proj.src;
   img.alt = proj.alt || proj.caption || 'Fiori Decorz project';
+  attachMediaFallback(img, proj.src);
   titleEl.textContent = proj.caption || 'Fiori Decorz Project';
   descEl.textContent = proj.alt && proj.alt !== proj.caption ? proj.alt : '';
 
@@ -655,6 +677,21 @@ async function loadData() {
     } catch {
       // Fall back to data.json if localStorage demo data is invalid
     }
+  }
+
+  try {
+    const apiRes = await fetch(`/api/admin-api?action=public-data&t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (apiRes.ok) {
+      const payload = await apiRes.json();
+      if (payload && payload.ok && payload.data) {
+        renderSite(payload.data);
+        return;
+      }
+    }
+  } catch {
+    // Fall back to static data.json when serverless API is unavailable (e.g. local static server)
   }
 
   try {

@@ -14,7 +14,10 @@ const failedAttempts = new Map();
 function sendJson(res, statusCode, payload, origin, extraHeaders = {}) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
   res.setHeader('Access-Control-Allow-Origin', origin || '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -162,6 +165,47 @@ async function getDefaultBranch(baseUrl, token) {
   return repo.default_branch || 'main';
 }
 
+async function readLatestDataJson(baseUrl, branch, token) {
+  const refData = await ghRequest(
+    `${baseUrl}/git/ref/heads/${encodeURIComponent(branch)}?t=${Date.now()}`,
+    token
+  );
+  const commitSha = refData.object.sha;
+  const file = await ghRequest(
+    `${baseUrl}/contents/data.json?ref=${encodeURIComponent(commitSha)}`,
+    token
+  );
+  const decoded = Buffer.from(file.content, 'base64').toString('utf8');
+  return JSON.parse(decoded);
+}
+
+function getMimeType(filePath) {
+  const ext = filePath.split('.').pop().toLowerCase();
+  const map = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    svg: 'image/svg+xml',
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+  };
+  return map[ext] || 'application/octet-stream';
+}
+
+function getQueryParam(req, name) {
+  if (req.query && typeof req.query[name] === 'string') {
+    return req.query[name];
+  }
+  try {
+    const url = new URL(req.url || '/', 'http://localhost');
+    return url.searchParams.get(name) || '';
+  } catch {
+    return '';
+  }
+}
+
 function parseBody(req) {
   if (req.body && typeof req.body === 'object') {
     return req.body;
@@ -205,7 +249,54 @@ module.exports = async (req, res) => {
   const cookies = parseCookies(req);
   const currentSession = verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
 
+  const baseUrl = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`;
+
   if (req.method === 'GET') {
+    const queryAction = getQueryParam(req, 'action');
+
+    if (queryAction === 'public-data') {
+      try {
+        const branch = await getDefaultBranch(baseUrl, githubToken);
+        const data = await readLatestDataJson(baseUrl, branch, githubToken);
+        sendJson(res, 200, { ok: true, data }, origin);
+      } catch (err) {
+        sendJson(res, 500, { error: err.message || 'Could not load public site data.' }, origin);
+      }
+      return;
+    }
+
+    if (queryAction === 'public-media') {
+      const rawPath = getQueryParam(req, 'path').replace(/^\/+/, '');
+      const allowedExt = /\.(jpg|jpeg|png|webp|gif|svg|mp4|webm)$/i;
+      const inAllowedDir =
+        rawPath.startsWith('assets/projects/') || rawPath.startsWith('assets/videos/');
+      if (!inAllowedDir || rawPath.includes('..') || !allowedExt.test(rawPath)) {
+        sendJson(res, 400, { error: 'Invalid media path.' }, origin);
+        return;
+      }
+      try {
+        const branch = await getDefaultBranch(baseUrl, githubToken);
+        const refData = await ghRequest(
+          `${baseUrl}/git/ref/heads/${encodeURIComponent(branch)}?t=${Date.now()}`,
+          githubToken
+        );
+        const commitSha = refData.object.sha;
+        const file = await ghRequest(
+          `${baseUrl}/contents/${rawPath}?ref=${encodeURIComponent(commitSha)}`,
+          githubToken
+        );
+        const buffer = Buffer.from(file.content, 'base64');
+        res.statusCode = 200;
+        res.setHeader('Content-Type', getMimeType(rawPath));
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.end(buffer);
+      } catch (err) {
+        sendJson(res, 404, { error: err.message || 'Media not found.' }, origin);
+      }
+      return;
+    }
+
     sendJson(res, 200, { authenticated: Boolean(currentSession) }, origin);
     return;
   }
@@ -284,17 +375,11 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const baseUrl = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`;
-
   if (action === 'load') {
     try {
       const branch = await getDefaultBranch(baseUrl, githubToken);
-      const file = await ghRequest(
-        `${baseUrl}/contents/data.json?ref=${encodeURIComponent(branch)}`,
-        githubToken
-      );
-      const decoded = Buffer.from(file.content, 'base64').toString('utf8');
-      sendJson(res, 200, { ok: true, data: JSON.parse(decoded) }, origin);
+      const data = await readLatestDataJson(baseUrl, branch, githubToken);
+      sendJson(res, 200, { ok: true, data }, origin);
     } catch (err) {
       sendJson(res, 500, { error: err.message || 'Could not load site data.' }, origin);
     }
@@ -394,7 +479,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({ sha: newCommit.sha }),
       });
 
-      sendJson(res, 200, { ok: true }, origin);
+      sendJson(res, 200, { ok: true, commitSha: newCommit.sha, branch }, origin);
     } catch (err) {
       sendJson(res, 500, { error: err.message || 'Could not save site data.' }, origin);
     }

@@ -33,6 +33,8 @@ let dragVideoIndex = null;
 
 // Pending binary uploads keyed by repo path: { base64, previewUrl }
 const pendingUploads = new Map();
+// Session-local preview URLs kept after save so newly uploaded media displays before CDN rebuild
+const savedPreviewCache = new Map();
 const selectedPhotoIndices = new Set();
 
 function showStatus(message, type = 'success') {
@@ -316,7 +318,9 @@ function renderPhotosEditor() {
   photos.forEach((photo, idx) => {
     const isSelected = selectedPhotoIndices.has(idx);
     const pending = pendingUploads.get(photo.src);
-    const previewSrc = pending ? pending.previewUrl : photo.src;
+    const previewSrc = pending
+      ? pending.previewUrl
+      : savedPreviewCache.get(photo.src) || photo.src;
 
     const card = document.createElement('div');
     card.className = `photo-item${isSelected ? ' is-selected' : ''}`;
@@ -375,6 +379,16 @@ function renderPhotosEditor() {
     });
 
     grid.appendChild(card);
+
+    const thumbImg = card.querySelector('.photo-thumb-wrap img');
+    if (thumbImg && photo.src && !photo.src.startsWith('data:') && !photo.src.startsWith('http')) {
+      let retried = false;
+      thumbImg.addEventListener('error', () => {
+        if (retried) return;
+        retried = true;
+        thumbImg.src = `/api/admin-api?action=public-media&path=${encodeURIComponent(photo.src)}`;
+      });
+    }
   });
 
   grid.querySelectorAll('[data-photo-select]').forEach((cb) => {
@@ -428,8 +442,12 @@ function getYouTubeEmbedUrl(url) {
 function renderVideoPreviewMarkup(vid) {
   const srcPending = pendingUploads.get(vid.src);
   const posterPending = pendingUploads.get(vid.poster);
-  const effectiveSrc = srcPending ? srcPending.previewUrl : vid.src;
-  const effectivePoster = posterPending ? posterPending.previewUrl : vid.poster;
+  const effectiveSrc = srcPending
+    ? srcPending.previewUrl
+    : savedPreviewCache.get(vid.src) || vid.src;
+  const effectivePoster = posterPending
+    ? posterPending.previewUrl
+    : savedPreviewCache.get(vid.poster) || vid.poster;
   const ytUrl = getYouTubeEmbedUrl(effectiveSrc);
 
   if (ytUrl) {
@@ -776,17 +794,25 @@ async function saveChanges() {
   try {
     setSavingState(true);
     showStatus('Publishing changes to your live website...');
-    await callAdminApi({
+    const result = await callAdminApi({
       action: 'save',
       data: appData,
       uploads,
     });
+    if (!result || !result.ok) {
+      throw new Error('Save did not confirm completion.');
+    }
+    for (const [path, fileObj] of pendingUploads.entries()) {
+      if (activePaths.has(path)) {
+        savedPreviewCache.set(path, fileObj.previewUrl);
+      }
+    }
     pendingUploads.clear();
     clearDirty();
     renderPhotosEditor();
     renderVideosEditor();
     updateDashboardStats();
-    showStatus('Saved and published! Your live website will update shortly.');
+    showStatus('Saved and published! Changes are now live on the website.');
   } catch (err) {
     if (err.status === 401) {
       await logout(true);
