@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,10 +9,14 @@
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="admin.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
+
 <body>
   <div class="ambient-bg" aria-hidden="true">
     <span class="orb orb-1"></span>
@@ -29,7 +34,7 @@
         <span class="demo-badge" id="demo-badge" hidden>DEMO MODE</span>
         <span class="dirty-badge" id="dirty-badge" hidden>Unsaved Changes</span>
         <button type="button" class="btn btn-glass btn-sm" id="preview-top-btn" hidden>Preview Changes</button>
-        <a href="index.html" class="btn btn-glass btn-sm" id="view-site-link">View Site</a>
+        <a href="index.html" class="btn btn-glass btn-sm" id="view-site-link" hidden>View Site</a>
         <button type="button" class="btn btn-glass btn-sm" id="reset-demo-btn" hidden>Reset Demo</button>
         <button type="button" class="btn btn-glass btn-sm" id="logout-btn" hidden>Log Out</button>
         <button type="button" class="btn btn-primary btn-sm" id="save-top-btn" hidden>Save Changes</button>
@@ -40,28 +45,22 @@
   <main class="container admin-main">
     <div id="status-banner" class="status-banner glass-card" hidden role="status" aria-live="polite"></div>
 
-    <!-- Single Password Login View -->
+    <!-- Google Sign-In View -->
     <section id="login-view" class="glass-card admin-login-card">
       <span class="section-kicker">Admin Access</span>
       <h1 class="admin-heading">Sign In</h1>
-      <p class="admin-help">Enter your admin password to manage your website content, colours, contacts, photos, and videos.</p>
-      <p class="admin-help" id="demo-login-hint" hidden>
-        Local preview detected: sign in with <code>demo1234</code> to test edits in <strong>DEMO MODE</strong> without changing live files.
-      </p>
+      <p class="admin-help">Sign in with an authorized Google account to manage your website content, colours, contacts, photos, and videos.</p>
 
-      <form id="login-form" class="login-form">
-        <label class="field">
-          <span>Admin Password</span>
-          <input
-            type="password"
-            id="admin-password"
-            placeholder="Enter password"
-            autocomplete="current-password"
-            required
-          />
-        </label>
-        <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit-btn">Sign In</button>
-      </form>
+      <div id="google-signin-wrap" class="login-form">
+        <div id="google-signin-btn"></div>
+      </div>
+
+      <div id="demo-login-box" hidden style="margin-top: 1.25rem;">
+        <p class="admin-help" style="margin-bottom: 0.65rem;">
+          Local preview detected: test edits in <strong>DEMO MODE</strong> without changing live files.
+        </p>
+        <button type="button" class="btn btn-glass btn-block" id="demo-login-btn">Enter Demo Mode</button>
+      </div>
     </section>
 
     <!-- CMS Editor View (Visible after server-verified login) -->
@@ -113,7 +112,8 @@
           <div class="bulk-actions">
             <label class="btn btn-primary btn-sm upload-btn">
               Add Multiple Photos
-              <input type="file" id="photo-upload-input" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" hidden />
+              <input type="file" id="photo-upload-input" multiple
+                accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" hidden />
             </label>
             <button type="button" class="btn btn-glass btn-sm" id="select-all-photos">Select All</button>
             <button type="button" class="btn btn-glass btn-sm" id="clear-photo-selection">Clear</button>
@@ -121,7 +121,8 @@
           </div>
         </div>
         <p class="admin-help">
-          Upload multiple images (max 3 MB each), drag cards or use arrows to reorder, edit captions, or select multiple photos to delete.
+          Upload multiple images (max 3 MB each), drag cards or use arrows to reorder, edit captions, or select multiple
+          photos to delete.
         </p>
         <div id="admin-photos-grid" class="photos-grid"></div>
       </section>
@@ -136,7 +137,8 @@
           <button type="button" class="btn btn-primary btn-sm" id="add-video-btn">+ Add Video</button>
         </div>
         <p class="admin-help">
-          Upload MP4/WebM videos (max 3 MB each) or paste a YouTube URL, add a custom thumbnail, preview, reorder, or delete.
+          Upload MP4/WebM videos (max 3 MB each) or paste a YouTube URL, add a custom thumbnail, preview, reorder, or
+          delete.
         </p>
         <div id="admin-videos-list" class="stack-list"></div>
       </section>
@@ -286,4 +288,5 @@
 
   <script src="admin.js"></script>
 </body>
+
 </html>

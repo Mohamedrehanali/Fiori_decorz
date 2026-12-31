@@ -4,64 +4,132 @@ const crypto = require('crypto');
 
 const REPO_OWNER = 'Mohamedrehanali';
 const REPO_NAME = 'Fiori_decorz';
+const COOKIE_NAME = 'fiori_admin_session';
+const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MS = 15 * 60 * 1000;
-const failedAttempts = new Map();
-
-function sendJson(res, statusCode, payload, origin) {
+function sendJson(res, statusCode, payload, origin, extraHeaders = {}) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Access-Control-Allow-Origin', origin || '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    res.setHeader(k, v);
+  }
   res.end(JSON.stringify(payload));
 }
 
-function getClientIp(req) {
-  const headers = req.headers || {};
-  const forwarded = headers['x-forwarded-for'];
+function getAllowedEmails() {
+  const raw = process.env.ADMIN_EMAILS || '';
+  return raw
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isSecureRequest(req) {
   return (
-    headers['x-real-ip'] ||
-    (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
-    req.socket?.remoteAddress ||
-    'unknown'
+    req.headers?.['x-forwarded-proto'] === 'https' ||
+    Boolean(process.env.VERCEL)
   );
 }
 
-function isRateLimited(ip) {
-  const record = failedAttempts.get(ip);
-  if (!record) return false;
-  if (Date.now() > record.resetAt) {
-    failedAttempts.delete(ip);
-    return false;
-  }
-  return record.count >= MAX_FAILED_ATTEMPTS;
+function parseCookies(req) {
+  const header = req.headers?.cookie || '';
+  const cookies = {};
+  header.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx === -1) return;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) cookies[key] = decodeURIComponent(val);
+  });
+  return cookies;
 }
 
-function recordFailure(ip) {
-  const now = Date.now();
-  const record = failedAttempts.get(ip);
-  if (!record || now > record.resetAt) {
-    failedAttempts.set(ip, { count: 1, resetAt: now + LOCKOUT_MS });
-    return 1;
-  }
-  record.count += 1;
-  return record.count;
+function signSessionToken(email, secret) {
+  const payload = {
+    email,
+    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
 }
 
-function clearFailures(ip) {
-  failedAttempts.delete(ip);
+function verifySessionToken(token, secret) {
+  if (!token || typeof token !== 'string' || !secret) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!payload.email || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    const allowed = getAllowedEmails();
+    if (!allowed.includes(String(payload.email).toLowerCase())) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
-function verifyPassword(submitted, expected) {
-  if (typeof submitted !== 'string' || typeof expected !== 'string' || !expected) {
-    return false;
+function buildSessionCookie(value, maxAge, req) {
+  const parts = [
+    `${COOKIE_NAME}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAge}`,
+  ];
+  if (isSecureRequest(req)) {
+    parts.push('Secure');
   }
-  const hashA = crypto.createHash('sha256').update(submitted).digest();
-  const hashB = crypto.createHash('sha256').update(expected).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
+  return parts.join('; ');
+}
+
+async function verifyGoogleIdToken(credential, expectedClientId) {
+  if (!credential || typeof credential !== 'string') {
+    throw new Error('Missing Google credential.');
+  }
+
+  const res = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+  );
+  if (!res.ok) {
+    throw new Error('Invalid Google ID token.');
+  }
+
+  const info = await res.json();
+  const validIssuer =
+    info.iss === 'https://accounts.google.com' || info.iss === 'accounts.google.com';
+  const emailVerified = info.email_verified === true || info.email_verified === 'true';
+  const notExpired = Number(info.exp) * 1000 > Date.now();
+
+  if (!validIssuer || info.aud !== expectedClientId || !emailVerified || !notExpired) {
+    throw new Error('Google account verification failed.');
+  }
+
+  const email = String(info.email || '').trim().toLowerCase();
+  const allowed = getAllowedEmails();
+  if (!email || !allowed.includes(email)) {
+    throw new Error('This Google account is not authorized for admin access.');
+  }
+
+  return email;
 }
 
 async function ghRequest(url, token, options = {}) {
@@ -104,40 +172,50 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.end();
+    return;
+  }
+
+  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  const sessionSecret = process.env.SESSION_SECRET;
+  const githubToken = process.env.GITHUB_TOKEN;
+  const allowedEmails = getAllowedEmails();
+
+  if (!googleClientId || !sessionSecret || !githubToken || !allowedEmails.length) {
+    sendJson(
+      res,
+      500,
+      {
+        error:
+          'Server environment variables GOOGLE_CLIENT_ID, ADMIN_EMAILS, SESSION_SECRET, and GITHUB_TOKEN must be configured.',
+      },
+      origin
+    );
+    return;
+  }
+
+  const cookies = parseCookies(req);
+  const currentSession = verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
+
+  if (req.method === 'GET') {
+    sendJson(
+      res,
+      200,
+      {
+        authenticated: Boolean(currentSession),
+        email: currentSession ? currentSession.email : null,
+        googleClientId,
+      },
+      origin
+    );
     return;
   }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' }, origin);
-    return;
-  }
-
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  const githubToken = process.env.GITHUB_TOKEN;
-
-  if (!adminPassword || !githubToken) {
-    sendJson(
-      res,
-      500,
-      { error: 'Server environment variables ADMIN_PASSWORD and GITHUB_TOKEN are not configured.' },
-      origin
-    );
-    return;
-  }
-
-  const ip = getClientIp(req);
-  if (isRateLimited(ip)) {
-    const record = failedAttempts.get(ip);
-    const minsLeft = Math.max(1, Math.ceil((record.resetAt - Date.now()) / 60000));
-    sendJson(
-      res,
-      429,
-      { error: `Too many wrong password attempts. Please wait ${minsLeft} minute(s) and try again.` },
-      origin
-    );
     return;
   }
 
@@ -149,28 +227,39 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const { action, password } = body;
+  const { action } = body;
 
-  if (!verifyPassword(password, adminPassword)) {
-    const count = recordFailure(ip);
-    const remaining = Math.max(0, MAX_FAILED_ATTEMPTS - count);
-    if (remaining === 0) {
+  if (action === 'google-login') {
+    try {
+      const email = await verifyGoogleIdToken(body.credential, googleClientId);
+      const token = signSessionToken(email, sessionSecret);
       sendJson(
         res,
-        429,
-        { error: 'Too many wrong password attempts. Locked for 15 minutes.' },
-        origin
+        200,
+        { ok: true, email },
+        origin,
+        { 'Set-Cookie': buildSessionCookie(token, SESSION_TTL_SECONDS, req) }
       );
-      return;
+    } catch (err) {
+      sendJson(res, 401, { error: err.message || 'Google sign-in failed.' }, origin);
     }
-    sendJson(res, 401, { error: `Incorrect password. ${remaining} attempt(s) remaining.` }, origin);
     return;
   }
 
-  clearFailures(ip);
+  if (action === 'logout') {
+    sendJson(
+      res,
+      200,
+      { ok: true },
+      origin,
+      { 'Set-Cookie': buildSessionCookie('', 0, req) }
+    );
+    return;
+  }
 
-  if (action === 'login') {
-    sendJson(res, 200, { ok: true }, origin);
+  // Every read and save requires a valid signed HttpOnly session cookie
+  if (!currentSession) {
+    sendJson(res, 401, { error: 'Authentication required. Please sign in with Google.' }, origin);
     return;
   }
 
@@ -184,7 +273,7 @@ module.exports = async (req, res) => {
         githubToken
       );
       const decoded = Buffer.from(file.content, 'base64').toString('utf8');
-      sendJson(res, 200, { ok: true, data: JSON.parse(decoded) }, origin);
+      sendJson(res, 200, { ok: true, data: JSON.parse(decoded), email: currentSession.email }, origin);
     } catch (err) {
       sendJson(res, 500, { error: err.message || 'Could not load site data.' }, origin);
     }
@@ -273,7 +362,7 @@ module.exports = async (req, res) => {
       const newCommit = await ghRequest(`${baseUrl}/git/commits`, githubToken, {
         method: 'POST',
         body: JSON.stringify({
-          message: 'Update Fiori Decorz content via Admin',
+          message: `Update Fiori Decorz content via Admin (${currentSession.email})`,
           tree: newTree.sha,
           parents: [latestCommitSha],
         }),

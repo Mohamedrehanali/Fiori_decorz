@@ -1,8 +1,6 @@
 'use strict';
 
 const API_URL = '/api/admin-api';
-const SESSION_KEY = 'fiori_admin_session_pw';
-const DEMO_PASSWORD = 'demo1234';
 const DEMO_DATA_KEY = 'fiori_demo_data';
 const DEMO_SESSION_KEY = 'fiori_demo_active';
 const PREVIEW_DATA_KEY = 'fiori_preview_data';
@@ -28,7 +26,6 @@ const DEFAULT_COLOURS = {
 };
 
 let appData = null;
-let currentPassword = '';
 let isDemoMode = false;
 let hasUnsavedChanges = false;
 let dragPhotoIndex = null;
@@ -87,6 +84,7 @@ function showLoginView() {
   document.getElementById('logout-btn').hidden = true;
   document.getElementById('save-top-btn').hidden = true;
   document.getElementById('preview-top-btn').hidden = true;
+  document.getElementById('view-site-link').hidden = true;
   document.getElementById('demo-badge').hidden = true;
   document.getElementById('reset-demo-btn').hidden = true;
   document.getElementById('dirty-badge').hidden = true;
@@ -100,18 +98,24 @@ function showEditorView() {
   document.getElementById('logout-btn').hidden = false;
   document.getElementById('save-top-btn').hidden = false;
   document.getElementById('preview-top-btn').hidden = false;
+  document.getElementById('view-site-link').hidden = false;
   document.getElementById('demo-badge').hidden = !isDemoMode;
   document.getElementById('reset-demo-btn').hidden = !isDemoMode;
   document.getElementById('view-site-link').href = isDemoMode ? 'index.html?demo=1' : 'index.html';
   document.getElementById('view-site-link').textContent = isDemoMode ? 'Preview Site' : 'View Site';
 }
 
-async function callAdminApi(payload) {
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+async function callAdminApi(payload, method = 'POST') {
+  const options = {
+    method,
+    credentials: 'same-origin',
+    headers: {},
+  };
+  if (method !== 'GET') {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(payload);
+  }
+  const res = await fetch(API_URL, options);
   const text = await res.text();
   let result = {};
   try {
@@ -722,19 +726,16 @@ async function loadLatestData() {
 
   try {
     showStatus('Loading latest site data...');
-    const result = await callAdminApi({
-      action: 'load',
-      password: currentPassword,
-    });
+    const result = await callAdminApi({ action: 'load' });
     pendingUploads.clear();
     selectedPhotoIndices.clear();
     clearDirty();
     populateForm(result.data);
     showEditorView();
-    showStatus('Loaded latest site data.');
+    showStatus(`Signed in as ${result.email || 'admin'}. Loaded latest site data.`);
   } catch (err) {
     if (err.status === 401) {
-      logout();
+      await logout(true);
     }
     showStatus(err.message, 'error');
   }
@@ -777,7 +778,6 @@ async function saveChanges() {
     showStatus('Publishing changes to your live website...');
     await callAdminApi({
       action: 'save',
-      password: currentPassword,
       data: appData,
       uploads,
     });
@@ -789,7 +789,7 @@ async function saveChanges() {
     showStatus('Saved and published! Your live website will update shortly.');
   } catch (err) {
     if (err.status === 401) {
-      logout();
+      await logout(true);
     }
     showStatus(`Save failed: ${err.message}`, 'error');
   } finally {
@@ -808,17 +808,64 @@ async function resetDemo() {
   showStatus('Demo reset to the original site data.');
 }
 
-function logout() {
-  if (hasUnsavedChanges && !window.confirm('You have unsaved changes. Log out anyway?')) {
+async function logout(skipConfirm = false) {
+  if (!skipConfirm && hasUnsavedChanges && !window.confirm('You have unsaved changes. Log out anyway?')) {
     return;
   }
-  currentPassword = '';
+  if (!isDemoMode) {
+    await callAdminApi({ action: 'logout' }).catch(() => {});
+  }
   isDemoMode = false;
   clearDirty();
-  sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(DEMO_SESSION_KEY);
-  document.getElementById('admin-password').value = '';
   showLoginView();
+}
+
+async function handleGoogleCredential(response) {
+  if (!response || !response.credential) {
+    showStatus('Google sign-in did not return a credential.', 'error');
+    return;
+  }
+  try {
+    showStatus('Verifying Google account...');
+    await callAdminApi({ action: 'google-login', credential: response.credential });
+    isDemoMode = false;
+    sessionStorage.removeItem(DEMO_SESSION_KEY);
+    await loadLatestData();
+  } catch (err) {
+    showStatus(err.message, 'error');
+  }
+}
+
+function initGoogleSignIn(clientId) {
+  if (!clientId) {
+    showStatus('Google Sign-In is not configured on the server.', 'error');
+    return;
+  }
+  const container = document.getElementById('google-signin-btn');
+  const tryRender = (attemptsLeft = 20) => {
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleCredential,
+      });
+      container.innerHTML = '';
+      window.google.accounts.id.renderButton(container, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'signin_with',
+        width: 280,
+      });
+      return;
+    }
+    if (attemptsLeft > 0) {
+      setTimeout(() => tryRender(attemptsLeft - 1), 150);
+    } else {
+      showStatus('Could not load Google Sign-In script. Please refresh.', 'error');
+    }
+  };
+  tryRender();
 }
 
 function escapeAttr(str) {
@@ -838,7 +885,7 @@ function escapeHtml(str) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   const localAllowed = isLocalOrPreviewHost();
-  document.getElementById('demo-login-hint').hidden = !localAllowed;
+  document.getElementById('demo-login-box').hidden = !localAllowed;
 
   window.addEventListener('beforeunload', (e) => {
     if (hasUnsavedChanges) {
@@ -847,39 +894,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  const loginForm = document.getElementById('login-form');
-  loginForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const pwInput = document.getElementById('admin-password');
-    const submitted = pwInput.value;
-    if (!submitted) return;
-
-    if (localAllowed && submitted === DEMO_PASSWORD) {
-      isDemoMode = true;
-      currentPassword = '';
-      sessionStorage.setItem(DEMO_SESSION_KEY, '1');
-      sessionStorage.removeItem(SESSION_KEY);
-      await loadLatestData();
-      return;
-    }
-
-    try {
-      showStatus('Checking password...');
-      await callAdminApi({ action: 'login', password: submitted });
-      isDemoMode = false;
-      currentPassword = submitted;
-      sessionStorage.setItem(SESSION_KEY, submitted);
-      sessionStorage.removeItem(DEMO_SESSION_KEY);
-      await loadLatestData();
-    } catch (err) {
-      showStatus(err.message, 'error');
-    }
+  document.getElementById('demo-login-btn').addEventListener('click', async () => {
+    if (!localAllowed) return;
+    isDemoMode = true;
+    sessionStorage.setItem(DEMO_SESSION_KEY, '1');
+    await loadLatestData();
   });
 
   document.getElementById('reset-demo-btn').addEventListener('click', resetDemo);
 
-  document.getElementById('logout-btn').addEventListener('click', () => {
-    logout();
+  document.getElementById('logout-btn').addEventListener('click', async () => {
+    await logout();
     hideStatus();
   });
 
@@ -1009,14 +1034,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   const savedDemo = localAllowed && sessionStorage.getItem(DEMO_SESSION_KEY) === '1';
-  const savedSessionPw = sessionStorage.getItem(SESSION_KEY);
   if (savedDemo) {
     isDemoMode = true;
     await loadLatestData();
-  } else if (savedSessionPw) {
-    currentPassword = savedSessionPw;
-    await loadLatestData();
-  } else {
-    showLoginView();
+    return;
+  }
+
+  showLoginView();
+  try {
+    const session = await callAdminApi(null, 'GET');
+    if (session.authenticated) {
+      await loadLatestData();
+    } else {
+      initGoogleSignIn(session.googleClientId);
+    }
+  } catch (err) {
+    if (!localAllowed) {
+      showStatus(err.message, 'error');
+    }
   }
 });
