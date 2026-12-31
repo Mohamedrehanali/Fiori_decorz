@@ -14,7 +14,6 @@
     rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="admin.css" />
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
 <body>
@@ -45,16 +44,26 @@
   <main class="container admin-main">
     <div id="status-banner" class="status-banner glass-card" hidden role="status" aria-live="polite"></div>
 
-    <!-- Google Sign-In View -->
+    <!-- Password Login View -->
     <section id="login-view" class="glass-card admin-login-card">
       <img src="assets/logo.jpg?v=2" alt="Fiori Decorz" class="login-logo" />
       <span class="section-kicker">Admin Access</span>
       <h1 class="admin-heading">Sign In</h1>
-      <p class="admin-help">Sign in with an authorized Google account to manage your website content, colours, contacts, photos, and videos.</p>
+      <p class="admin-help">Enter your admin password to manage your website content, colours, contacts, photos, and videos.</p>
 
-      <div id="google-signin-wrap" class="login-form">
-        <div id="google-signin-btn"></div>
-      </div>
+      <form id="login-form" class="login-form">
+        <label class="field">
+          <span>Admin Password</span>
+          <input
+            type="password"
+            id="admin-password"
+            placeholder="Enter password"
+            autocomplete="current-password"
+            required
+          />
+        </label>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit-btn">Sign In</button>
+      </form>
 
       <div id="demo-login-box" hidden style="margin-top: 1.25rem;">
         <p class="admin-help" style="margin-bottom: 0.65rem;">

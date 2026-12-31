@@ -732,7 +732,7 @@ async function loadLatestData() {
     clearDirty();
     populateForm(result.data);
     showEditorView();
-    showStatus(`Signed in as ${result.email || 'admin'}. Loaded latest site data.`);
+    showStatus('Loaded latest site data.');
   } catch (err) {
     if (err.status === 401) {
       await logout(true);
@@ -818,54 +818,9 @@ async function logout(skipConfirm = false) {
   isDemoMode = false;
   clearDirty();
   sessionStorage.removeItem(DEMO_SESSION_KEY);
+  const pwInput = document.getElementById('admin-password');
+  if (pwInput) pwInput.value = '';
   showLoginView();
-}
-
-async function handleGoogleCredential(response) {
-  if (!response || !response.credential) {
-    showStatus('Google sign-in did not return a credential.', 'error');
-    return;
-  }
-  try {
-    showStatus('Verifying Google account...');
-    await callAdminApi({ action: 'google-login', credential: response.credential });
-    isDemoMode = false;
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    await loadLatestData();
-  } catch (err) {
-    showStatus(err.message, 'error');
-  }
-}
-
-function initGoogleSignIn(clientId) {
-  if (!clientId) {
-    showStatus('Google Sign-In is not configured on the server.', 'error');
-    return;
-  }
-  const container = document.getElementById('google-signin-btn');
-  const tryRender = (attemptsLeft = 20) => {
-    if (window.google?.accounts?.id) {
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: handleGoogleCredential,
-      });
-      container.innerHTML = '';
-      window.google.accounts.id.renderButton(container, {
-        theme: 'outline',
-        size: 'large',
-        shape: 'pill',
-        text: 'signin_with',
-        width: 280,
-      });
-      return;
-    }
-    if (attemptsLeft > 0) {
-      setTimeout(() => tryRender(attemptsLeft - 1), 150);
-    } else {
-      showStatus('Could not load Google Sign-In script. Please refresh.', 'error');
-    }
-  };
-  tryRender();
 }
 
 function escapeAttr(str) {
@@ -891,6 +846,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (hasUnsavedChanges) {
       e.preventDefault();
       e.returnValue = '';
+    }
+  });
+
+  const loginForm = document.getElementById('login-form');
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwInput = document.getElementById('admin-password');
+    const submitted = pwInput.value;
+    if (!submitted) return;
+
+    try {
+      showStatus('Checking password...');
+      await callAdminApi({ action: 'login', password: submitted });
+      isDemoMode = false;
+      pwInput.value = '';
+      sessionStorage.removeItem(DEMO_SESSION_KEY);
+      await loadLatestData();
+    } catch (err) {
+      showStatus(err.message, 'error');
     }
   });
 
@@ -1045,8 +1019,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const session = await callAdminApi(null, 'GET');
     if (session.authenticated) {
       await loadLatestData();
-    } else {
-      initGoogleSignIn(session.googleClientId);
     }
   } catch (err) {
     if (!localAllowed) {

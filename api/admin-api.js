@@ -7,6 +7,10 @@ const REPO_NAME = 'Fiori_decorz';
 const COOKIE_NAME = 'fiori_admin_session';
 const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
 
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000;
+const failedAttempts = new Map();
+
 function sendJson(res, statusCode, payload, origin, extraHeaders = {}) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -21,12 +25,49 @@ function sendJson(res, statusCode, payload, origin, extraHeaders = {}) {
   res.end(JSON.stringify(payload));
 }
 
-function getAllowedEmails() {
-  const raw = process.env.ADMIN_EMAILS || '';
-  return raw
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+function getClientIp(req) {
+  const headers = req.headers || {};
+  const forwarded = headers['x-forwarded-for'];
+  return (
+    headers['x-real-ip'] ||
+    (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
+    req.socket?.remoteAddress ||
+    'unknown'
+  );
+}
+
+function isRateLimited(ip) {
+  const record = failedAttempts.get(ip);
+  if (!record) return false;
+  if (Date.now() > record.resetAt) {
+    failedAttempts.delete(ip);
+    return false;
+  }
+  return record.count >= MAX_FAILED_ATTEMPTS;
+}
+
+function recordFailure(ip) {
+  const now = Date.now();
+  const record = failedAttempts.get(ip);
+  if (!record || now > record.resetAt) {
+    failedAttempts.set(ip, { count: 1, resetAt: now + LOCKOUT_MS });
+    return 1;
+  }
+  record.count += 1;
+  return record.count;
+}
+
+function clearFailures(ip) {
+  failedAttempts.delete(ip);
+}
+
+function verifyPassword(submitted, expected) {
+  if (typeof submitted !== 'string' || typeof expected !== 'string' || !expected) {
+    return false;
+  }
+  const hashA = crypto.createHash('sha256').update(submitted).digest();
+  const hashB = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 function isSecureRequest(req) {
@@ -49,9 +90,9 @@ function parseCookies(req) {
   return cookies;
 }
 
-function signSessionToken(email, secret) {
+function signSessionToken(secret) {
   const payload = {
-    email,
+    role: 'admin',
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -74,11 +115,7 @@ function verifySessionToken(token, secret) {
 
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    if (!payload.email || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
-      return null;
-    }
-    const allowed = getAllowedEmails();
-    if (!allowed.includes(String(payload.email).toLowerCase())) {
+    if (payload.role !== 'admin' || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
       return null;
     }
     return payload;
@@ -99,37 +136,6 @@ function buildSessionCookie(value, maxAge, req) {
     parts.push('Secure');
   }
   return parts.join('; ');
-}
-
-async function verifyGoogleIdToken(credential, expectedClientId) {
-  if (!credential || typeof credential !== 'string') {
-    throw new Error('Missing Google credential.');
-  }
-
-  const res = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
-  );
-  if (!res.ok) {
-    throw new Error('Invalid Google ID token.');
-  }
-
-  const info = await res.json();
-  const validIssuer =
-    info.iss === 'https://accounts.google.com' || info.iss === 'accounts.google.com';
-  const emailVerified = info.email_verified === true || info.email_verified === 'true';
-  const notExpired = Number(info.exp) * 1000 > Date.now();
-
-  if (!validIssuer || info.aud !== expectedClientId || !emailVerified || !notExpired) {
-    throw new Error('Google account verification failed.');
-  }
-
-  const email = String(info.email || '').trim().toLowerCase();
-  const allowed = getAllowedEmails();
-  if (!email || !allowed.includes(email)) {
-    throw new Error('This Google account is not authorized for admin access.');
-  }
-
-  return email;
 }
 
 async function ghRequest(url, token, options = {}) {
@@ -179,18 +185,17 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  const adminPassword = process.env.ADMIN_PASSWORD;
   const sessionSecret = process.env.SESSION_SECRET;
   const githubToken = process.env.GITHUB_TOKEN;
-  const allowedEmails = getAllowedEmails();
 
-  if (!googleClientId || !sessionSecret || !githubToken || !allowedEmails.length) {
+  if (!adminPassword || !sessionSecret || !githubToken) {
     sendJson(
       res,
       500,
       {
         error:
-          'Server environment variables GOOGLE_CLIENT_ID, ADMIN_EMAILS, SESSION_SECRET, and GITHUB_TOKEN must be configured.',
+          'Server environment variables ADMIN_PASSWORD, SESSION_SECRET, and GITHUB_TOKEN must be configured.',
       },
       origin
     );
@@ -201,16 +206,7 @@ module.exports = async (req, res) => {
   const currentSession = verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
 
   if (req.method === 'GET') {
-    sendJson(
-      res,
-      200,
-      {
-        authenticated: Boolean(currentSession),
-        email: currentSession ? currentSession.email : null,
-        googleClientId,
-      },
-      origin
-    );
+    sendJson(res, 200, { authenticated: Boolean(currentSession) }, origin);
     return;
   }
 
@@ -229,20 +225,45 @@ module.exports = async (req, res) => {
 
   const { action } = body;
 
-  if (action === 'google-login') {
-    try {
-      const email = await verifyGoogleIdToken(body.credential, googleClientId);
-      const token = signSessionToken(email, sessionSecret);
+  if (action === 'login') {
+    const ip = getClientIp(req);
+    if (isRateLimited(ip)) {
+      const record = failedAttempts.get(ip);
+      const minsLeft = Math.max(1, Math.ceil((record.resetAt - Date.now()) / 60000));
       sendJson(
         res,
-        200,
-        { ok: true, email },
-        origin,
-        { 'Set-Cookie': buildSessionCookie(token, SESSION_TTL_SECONDS, req) }
+        429,
+        { error: `Too many wrong password attempts. Please wait ${minsLeft} minute(s) and try again.` },
+        origin
       );
-    } catch (err) {
-      sendJson(res, 401, { error: err.message || 'Google sign-in failed.' }, origin);
+      return;
     }
+
+    if (!verifyPassword(body.password, adminPassword)) {
+      const count = recordFailure(ip);
+      const remaining = Math.max(0, MAX_FAILED_ATTEMPTS - count);
+      if (remaining === 0) {
+        sendJson(
+          res,
+          429,
+          { error: 'Too many wrong password attempts. Locked for 15 minutes.' },
+          origin
+        );
+        return;
+      }
+      sendJson(res, 401, { error: `Incorrect password. ${remaining} attempt(s) remaining.` }, origin);
+      return;
+    }
+
+    clearFailures(ip);
+    const token = signSessionToken(sessionSecret);
+    sendJson(
+      res,
+      200,
+      { ok: true },
+      origin,
+      { 'Set-Cookie': buildSessionCookie(token, SESSION_TTL_SECONDS, req) }
+    );
     return;
   }
 
@@ -259,7 +280,7 @@ module.exports = async (req, res) => {
 
   // Every read and save requires a valid signed HttpOnly session cookie
   if (!currentSession) {
-    sendJson(res, 401, { error: 'Authentication required. Please sign in with Google.' }, origin);
+    sendJson(res, 401, { error: 'Authentication required. Please sign in.' }, origin);
     return;
   }
 
@@ -273,7 +294,7 @@ module.exports = async (req, res) => {
         githubToken
       );
       const decoded = Buffer.from(file.content, 'base64').toString('utf8');
-      sendJson(res, 200, { ok: true, data: JSON.parse(decoded), email: currentSession.email }, origin);
+      sendJson(res, 200, { ok: true, data: JSON.parse(decoded) }, origin);
     } catch (err) {
       sendJson(res, 500, { error: err.message || 'Could not load site data.' }, origin);
     }
@@ -362,7 +383,7 @@ module.exports = async (req, res) => {
       const newCommit = await ghRequest(`${baseUrl}/git/commits`, githubToken, {
         method: 'POST',
         body: JSON.stringify({
-          message: `Update Fiori Decorz content via Admin (${currentSession.email})`,
+          message: 'Update Fiori Decorz content via Admin',
           tree: newTree.sha,
           parents: [latestCommitSha],
         }),
