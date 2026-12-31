@@ -9,6 +9,25 @@
   width: min(100%, 460px);
   margin: 2rem auto;
   padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.login-logo {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 0.9rem;
+  border-radius: 18px;
+  object-fit: contain;
+  background: var(--white);
+  padding: 4px;
+  border: 1px solid var(--glass-lavender-border);
+}
+
+@media (min-width: 768px) {
+  .login-logo {
+    width: 100px;
+    height: 100px;
+  }
 }
 
 .login-form {
