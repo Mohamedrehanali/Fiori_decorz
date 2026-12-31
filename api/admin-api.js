@@ -229,25 +229,10 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  const sessionSecret = process.env.SESSION_SECRET;
-  const githubToken = process.env.GITHUB_TOKEN;
-
-  if (!adminPassword || !sessionSecret || !githubToken) {
-    sendJson(
-      res,
-      500,
-      {
-        error:
-          'Server environment variables ADMIN_PASSWORD, SESSION_SECRET, and GITHUB_TOKEN must be configured.',
-      },
-      origin
-    );
-    return;
-  }
-
-  const cookies = parseCookies(req);
-  const currentSession = verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
+  const adminPassword = String(process.env.ADMIN_PASSWORD || '').trim();
+  const sessionSecret = String(process.env.SESSION_SECRET || '').trim();
+  const githubToken = String(process.env.GITHUB_TOKEN || '').trim();
+  const vercelEnv = process.env.VERCEL_ENV || 'local';
 
   const baseUrl = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`;
 
@@ -255,6 +240,15 @@ module.exports = async (req, res) => {
     const queryAction = getQueryParam(req, 'action');
 
     if (queryAction === 'public-data') {
+      if (!githubToken) {
+        sendJson(
+          res,
+          500,
+          { error: `Missing server environment variable in "${vercelEnv}" environment: GITHUB_TOKEN.` },
+          origin
+        );
+        return;
+      }
       try {
         const branch = await getDefaultBranch(baseUrl, githubToken);
         const data = await readLatestDataJson(baseUrl, branch, githubToken);
@@ -266,6 +260,15 @@ module.exports = async (req, res) => {
     }
 
     if (queryAction === 'public-media') {
+      if (!githubToken) {
+        sendJson(
+          res,
+          500,
+          { error: `Missing server environment variable in "${vercelEnv}" environment: GITHUB_TOKEN.` },
+          origin
+        );
+        return;
+      }
       const rawPath = getQueryParam(req, 'path').replace(/^\/+/, '');
       const allowedExt = /\.(jpg|jpeg|png|webp|gif|svg|mp4|webm)$/i;
       const inAllowedDir =
@@ -297,9 +300,46 @@ module.exports = async (req, res) => {
       return;
     }
 
+    const missingAdmin = [];
+    if (!adminPassword) missingAdmin.push('ADMIN_PASSWORD');
+    if (!sessionSecret) missingAdmin.push('SESSION_SECRET');
+    if (!githubToken) missingAdmin.push('GITHUB_TOKEN');
+    if (missingAdmin.length) {
+      sendJson(
+        res,
+        500,
+        {
+          error: `Missing server environment variable(s) in "${vercelEnv}" environment: ${missingAdmin.join(', ')}. Enable them in Vercel Settings -> Environment Variables and redeploy.`,
+        },
+        origin
+      );
+      return;
+    }
+
+    const cookies = parseCookies(req);
+    const currentSession = verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
     sendJson(res, 200, { authenticated: Boolean(currentSession) }, origin);
     return;
   }
+
+  const missingAdmin = [];
+  if (!adminPassword) missingAdmin.push('ADMIN_PASSWORD');
+  if (!sessionSecret) missingAdmin.push('SESSION_SECRET');
+  if (!githubToken) missingAdmin.push('GITHUB_TOKEN');
+  if (missingAdmin.length) {
+    sendJson(
+      res,
+      500,
+      {
+        error: `Missing server environment variable(s) in "${vercelEnv}" environment: ${missingAdmin.join(', ')}. Enable them in Vercel Settings -> Environment Variables and redeploy.`,
+      },
+      origin
+    );
+    return;
+  }
+
+  const cookies = parseCookies(req);
+  const currentSession = verifySessionToken(cookies[COOKIE_NAME], sessionSecret);
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' }, origin);
